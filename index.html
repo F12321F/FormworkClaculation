@@ -77,6 +77,15 @@ table.ms{border-collapse:collapse;width:100%;background:#fff}table.ms td,table.m
   @page bk{size:A4 portrait;margin:0}
   .a4.pg{page:bk;width:210mm;height:296.8mm;padding:14mm;margin:0;overflow:hidden;break-after:page}
 }
+#lock{position:fixed;inset:0;z-index:1000;background:#0f2a4a;display:flex;align-items:center;justify-content:center;padding:16px}
+#lock form{background:#fff;border-radius:10px;padding:24px 22px;width:100%;max-width:340px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#lock h2{margin:0 0 4px;font-size:18px;color:#0f2a4a}#lock p{margin:0 0 14px;color:var(--mu)}
+#lock input{width:100%;font-size:16px;padding:8px 10px;border:1px solid #c5ccd8;border-radius:6px;margin-bottom:8px}
+#lock .acts{display:flex;gap:8px;margin-top:4px}#lock button{flex:1;font:inherit;font-size:15px;font-weight:bold;padding:8px;border-radius:6px;border:0;cursor:pointer;background:#1d4ed8;color:#fff}
+#lock button.sec{background:#e5e7eb;color:#111}#lockMsg{color:var(--ng);min-height:18px;font-weight:bold}
+#lock[hidden],#lock [hidden]{display:none !important}
+body.locked{overflow:hidden}
+@media print{#lock{display:none !important}}
 </style>
 </head>
 <body>
@@ -87,6 +96,7 @@ table.ms{border-collapse:collapse;width:100%;background:#fff}table.ms td,table.m
   <button id="bSave">儲存專案</button>
   <button id="bOpen">開啟專案</button>
   <input type="file" id="fOpen" accept=".json" style="display:none">
+  <button id="bPw">變更密碼</button>
   <span class="sp"></span>
   <span id="hdrInfo" style="font-size:12px;opacity:.85"></span>
 </header>
@@ -100,11 +110,25 @@ table.ms{border-collapse:collapse;width:100%;background:#fff}table.ms td,table.m
 </div>
 <div id="pop"></div>
 <div id="printArea"></div>
+<div id="lock" hidden>
+  <form id="lockForm" autocomplete="off">
+    <h2 id="lockTitle">請輸入密碼</h2>
+    <p>三角背架系統 單面牆模設計</p>
+    <input type="password" id="lockPw" inputmode="numeric" placeholder="密碼">
+    <div id="lockNewRow" hidden>
+      <input type="password" id="lockNew" placeholder="新密碼">
+      <input type="password" id="lockNew2" placeholder="再輸入一次新密碼">
+    </div>
+    <div id="lockMsg"></div>
+    <div class="acts"><button type="button" class="sec" id="lockCancel" hidden>取消</button><button type="submit">確定</button></div>
+  </form>
+</div>
 <script src="js/data.js"></script>
 <script src="js/solver.js"></script>
 <script src="js/calc.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/report.js"></script>
 <script src="js/app.js"></script>
+<script src="js/lock.js"></script>
 </body>
 </html>
