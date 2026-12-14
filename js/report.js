@@ -328,7 +328,7 @@ function calcBook(d) {
   // 封面
   pages.push(`<div class="cover"><div class="c1">${esc(P.name || '工程名稱')}</div><div class="c2">${esc(P.subName || '')}</div><div class="c3">系 統 模 板 結 構 計 算 書</div><div class="c4">- 單 面 牆 模 -</div><div class="c5">H${Hs}m × W${(W / 1000).toFixed(2)}m</div><div class="c6">${esc(P.client || '')}</div><div class="c7">${esc(P.date)}</div></div>`);
   // 目錄
-  const toc = ['一、設計參考', '二、設計範圍', '三、材料性質及容許應力表', `四、${Hs}m高單面牆模計算`, '　　側壓力計算', '　　4-1 檢核六分板', '　　4-2 檢核上頂梁 (Top Beam)', '　　4-3 檢核三角背撐架 (2D構架分析)', '　　　(a) 分析模型及載重', '　　　(b) 支承反力', '　　　(c) 桿件內力及應力比', '　　　(d) 變形', '　　　(e) 萬向牛角調整座容許荷載', '　　　(f) 檢核壓梁', '　　　(g) 預埋螺桿之容許荷載', '五、檢核螺桿預埋深度(J 型螺桿)', '六、總變形量 (參考)', '七、檢核結果總表'];
+  const toc = ['一、設計參考', '二、設計範圍', '三、材料性質及容許應力表', `四、${Hs}m高單面牆模計算`, '　　側壓力計算', '　　4-1 檢核六分板', '　　4-2 檢核上頂梁 (Top Beam)', '　　4-3 檢核三角背撐架 (2D構架分析)', '　　　(a) 分析模型及載重', '　　　(b) 支承反力', '　　　(c) 桿件內力及應力比', '　　　(d) 變形', '　　　(e) 萬向牛角調整座容許荷載', '　　　(f) 檢核壓梁', '　　　(g) 預埋螺桿之容許荷載', '五、檢核螺桿預埋深度(J 型螺桿)', '六、總變形量 (參考)', '七、檢核結果總表', '八、移模安全評估', '　　8-1 單面牆重量', '　　8-2 重心位置評估', '　　8-3 移模機具：堆高機之建議', '　　8-4 傾倒分析', '　　8-5 配重塊安全計算'];
   pages.push(tocHtml(toc));
   // 一、二、三
   const S = SECTIONS;
@@ -407,6 +407,7 @@ function calcBook(d) {
   <table class="t"><tr><th>檢核項目</th><th>結果</th></tr>${sum}</table>
   <p>配置摘要：模板寬 ${W} mm、澆置高 ${p.wall.pourHeight * 10} mm、${c.label}、背架 ${d.frames.length} 支/片 (位置 ${d.frames.map((x) => n2(x * 10, 0)).join('、')} mm)、Top Beam ${d.tbs.length} 支/片、預埋件 ${pb.nA} 組/背架、壓梁 L=${pb.len / 100} m。</p>
   ${d.warnings.length ? `<p class="warn">${d.warnings.map(esc).join('<br>')}</p>` : ''}`);
+  if (typeof moveAnalysis === 'function') pages.push(...movePages(d, d.mv || moveAnalysis(d, typeof state !== 'undefined' ? state.items : ITEMS), false));
   return pages;
 }
 

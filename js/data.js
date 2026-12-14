@@ -64,6 +64,10 @@ const DEFAULTS = {
   },
   bolt: { dia: 1.5875, Ft: 3094, Fv: 1476, lever: 10 }, // 5/8" A325：Ft=44ksi、Fv=21ksi (ASD)；lever=接頭螺栓力臂 cm (假設)
   design: { framesPerPanel: 'auto', cantilever: null },
+  // 移模安全評估：Vwork/Vstore 風速 m/s、Cf 風力係數、ah 水平慣性 (g)、slope 地坪坡度 %、fsOT 傾倒安全係數、
+  // mu 調整座與地坪摩擦係數、cwBlock 配重塊單重 kg、cwY 配重位置距六分板面 cm (空白 = 後調整座前 15cm)、
+  // sfLoad 堆高機荷重安全係數 (含動態)、derate 堆高機附屬裝置/揚程折減、extra 其他附加重量 kg、excl 不計入品項
+  move: { Vwork: 10, Vstore: 25, Cf: 1.5, ah: 0.1, slope: 1, fsOT: 1.5, mu: 0.3, cwBlock: 500, cwY: null, sfLoad: 1.25, derate: 1.0, extra: 0, excl: null },
   options: { cornerPage: false, includeWasher: false, platforms: 2, corners: { outer: 0, inner: 0, ends: 2 } },
 };
 

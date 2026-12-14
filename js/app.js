@@ -36,11 +36,18 @@ const FORM = [
     ['anchor.demandMode', '拉破需求值', 'sel', [['group', '1.2×群組總拉力'], ['single', '1.2×單支最大 (原計算書)']]],
     ['jack.allow', '萬向牛角調整座容許 (kg)', 'num'], ['pbeam.length', '壓梁長度 (cm)', 'sel', [[220, '2.2 m'], [240, '2.4 m']]],
   ]],
+  ['移模 / 傾倒分析', [
+    ['move.Vwork', '作業風速上限 (m/s)', 'num', null, '移模、組立時 (強風 10 m/s 應停止作業)'], ['move.Vstore', '停置設計風速 (m/s)', 'num', null, '未錨定自立時'],
+    ['move.Cf', '風力係數 Cf', 'num'], ['move.ah', '水平慣性 (×W)', 'num', null, '移模輪推移、堆高機起停'], ['move.slope', '地坪坡度 (%)', 'num'],
+    ['move.fsOT', '傾倒安全係數', 'num'], ['move.mu', '摩擦係數 μ', 'num'], ['move.cwBlock', '配重塊單重 (kg)', 'num'], ['move.cwY', '配重位置距板面 (cm)', 'num', null, '空白 = 後調整座前 15 cm'],
+    ['move.sfLoad', '堆高機荷重安全係數', 'num'], ['move.derate', '堆高機能力折減', 'num', null, '附屬裝置 / 高揚程，1.0 = 不折減'], ['move.extra', '其他附加重量 (kg)', 'num'],
+  ]],
   ['輸出選項', [
     ['options.cornerPage', '轉角/牆端頁面', 'chk'], ['options.corners.outer', '陽角數', 'num'], ['options.corners.inner', '陰角數', 'num'], ['options.corners.ends', '牆端數', 'num'],
     ['options.includeWasher', '數量含華司', 'chk'], ['options.platforms', '施工平台數/片', 'num'],
   ]],
 ];
+if (!state.p.move) state.p.move = clone(DEFAULTS.move);
 const getP = (path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), state.p);
 const setP = (path, v) => { const ks = path.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], state.p)[last] = v; };
 
@@ -85,7 +92,7 @@ function fillForm() {
 }
 
 // ---------- 分頁 ----------
-const TABS = [['layout', '單元配置圖'], ['overall', '總配置圖'], ['corner', '轉角/牆端'], ['calc', '計算書'], ['qty', '數量表'], ['master', '品項主檔'], ['help', '使用說明']];
+const TABS = [['layout', '單元配置圖'], ['overall', '總配置圖'], ['corner', '轉角/牆端'], ['calc', '計算書'], ['move', '移模/傾倒'], ['qty', '數量表'], ['master', '品項主檔'], ['help', '使用說明']];
 function buildTabs() {
   $('#tabs').innerHTML = TABS.filter(([k]) => k !== 'corner' || state.p.options.cornerPage).map(([k, t]) => `<button data-t="${k}" class="${state.tab === k ? 'on' : ''}">${t}</button>`).join('');
   $('#tabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.t; buildTabs(); render(); }));
@@ -151,6 +158,9 @@ function render() {
   COLW = state.p.colW || (state.p.colW = {});
   enableColResize(view, render);
   $('#status').innerHTML = `<b style="margin-right:6px">檢核：</b>` + d.checks.map((c) => `<span class="chip ${c.ok ? 'ok' : 'ng'}" ${c.ok ? '' : `data-ng="${c.key}" title="點選跳至需調整之欄位" style="cursor:pointer"`}>${c.name} ${c.ok ? 'OK' : 'NG'}</span>`).join('') + `<span style="margin-left:auto;color:#475569">P=${n2(d.pr.PkN)} kN/m²｜${COMBOS[d.comboKey].label}｜背架 ${d.frames.length}支/片｜Top Beam ${d.tbs.length}支/片｜預埋件 ${d.pb.nA}組/背架｜全長 ${d.panelsWall}片｜數量表 ${d.panels}片</span>`;
+  d.mv = moveAnalysis(d, state.items);
+  $('#status').insertAdjacentHTML('beforeend', moveChips(d.mv));
+  $('#status').querySelector('[data-mvtab]').addEventListener('click', () => { state.tab = 'move'; buildTabs(); render(); });
   $('#status').querySelectorAll('[data-ng]').forEach((c) => c.addEventListener('click', () => gotoField(c.dataset.ng)));
   $('#hdrInfo').textContent = `${state.p.wall.concrete} W=${state.p.wall.panelWidth * 10} H=${state.p.wall.pourHeight * 10}`;
   const warn = d.warnings.length ? `<div class="warnbox">${d.warnings.map(esc).join('<br>')}</div>` : '';
@@ -163,7 +173,16 @@ function render() {
   } else if (state.tab === 'overall') view.innerHTML = warn + `<div class="sheetbox">${sheetOverall(d, totalSheets())}</div>`;
   else if (state.tab === 'corner') view.innerHTML = `<div class="sheetbox">${sheetCorner(d, totalSheets())}</div>`;
   else if (state.tab === 'calc') { view.innerHTML = warn + '<p class="hint">拖曳表格欄線可調整欄寬 (雙擊欄線還原)，輸出 PDF 同步套用。　<button class="btn" id="bRefs" style="border:1px solid #ccc">編輯設計參考</button></p>'; renderBook(view, calcBook(d)); $('#bRefs').onclick = openRefs; }
-  else if (state.tab === 'qty') {
+  else if (state.tab === 'move') {
+    view.innerHTML = '<p class="hint">單片單面牆模移模評估 (重量、重心、堆高機、傾倒、配重塊)；條件於左側「移模 / 傾倒分析」修改，計入品項可於重量表勾選。此章節同時列入計算書。　<button class="btn" id="mvReset" style="border:1px solid #ccc">還原預設計入品項</button></p>';
+    renderBook(view, movePages(d, d.mv, true));
+    view.querySelectorAll('input[data-mvx]').forEach((cb) => cb.addEventListener('change', () => {
+      const ex = state.p.move.excl || (state.p.move.excl = MOVE_EXCL_DEFAULT.reduce((o, k) => ((o[k] = 1), o), {}));
+      if (cb.checked) delete ex[cb.dataset.mvx]; else ex[cb.dataset.mvx] = 1;
+      render();
+    }));
+    $('#mvReset').onclick = () => { state.p.move.excl = null; render(); };
+  } else if (state.tab === 'qty') {
     const q = quantities(d, state.items);
     view.innerHTML = `<p class="hint">數量可直接修改 (黃色欄位)，按 <button class="btn" id="qReset" style="border:1px solid #ccc">還原自動數量</button>；拖曳表格欄線可調整欄寬 (雙擊欄線還原)。</p><div class="a4">${qtyTable(d, q, true)}</div>`;
     applyColW(view);
@@ -175,7 +194,7 @@ function render() {
 }
 // 圖面縮放：＋／－按鈕、Ctrl+滾輪 (以滑鼠位置為中心)、符合寬度
 // 數量表、計算書、品項主檔、使用說明：以 CSS zoom 縮放 (各頁分別記憶倍率)
-const DOC_TABS = ['qty', 'calc', 'master', 'help'];
+const DOC_TABS = ['qty', 'calc', 'move', 'master', 'help'];
 function addZoom(view) {
   let box = view.querySelector('.sheetbox');
   const isDoc = !box && DOC_TABS.includes(state.tab);
@@ -231,7 +250,7 @@ function renderMaster(view) {
   view.innerHTML = `<p class="hint">可修改品項編號、規格、單重與計量基準/係數 (數量 = 基準數量 × 係數 × 模板片數)。背架螺絲數：萬向牛角調整座接合 ${BOLTS_PER_JOINT.jack} 顆/處、下/中層接合 ${BOLTS_PER_JOINT.LM} 顆/處、中/上層接合 ${BOLTS_PER_JOINT.MU} 顆/處、槽鋼接合 ${BOLTS_PER_JOINT.channel} 顆/處。</p>
   <table class="ms"><tr><th>編號</th><th>品名</th><th>規格</th><th>單重(kg)</th><th>計量基準</th><th>係數</th></tr>${state.items.map((it, i) => `<tr><td><input data-i="${i}" data-k="code" value="${esc(it.code)}"></td><td>${(() => { const c = catalogMismatch(it), o = catalogOld(it), on = o ? `<div class="oldnote">舊名：${esc(o)}</div>` : ''; return (c ? `<input data-i="${i}" data-k="name" value="${esc(it.name)}" class="catng" title="與型錄 p.${c.page}「${esc(c.name)}」名稱不同，請確認"><div class="catnote">型錄：${esc(c.name)} (p.${c.page})</div>` : `<input data-i="${i}" data-k="name" value="${esc(it.name)}">`) + on; })()}</td><td><input data-i="${i}" data-k="spec" value="${esc(it.spec)}"></td><td><input data-i="${i}" data-k="w" type="number" step="any" value="${it.w}"></td><td><select data-i="${i}" data-k="basis">${bases.map((b) => `<option ${b === it.basis ? 'selected' : ''}>${b}</option>`).join('')}</select></td><td><input data-i="${i}" data-k="f" type="number" step="any" value="${it.f}"></td></tr>`).join('')}</table>
   <p><button class="btn" id="mReset" style="border:1px solid #ccc">還原預設主檔</button></p>`;
-  view.querySelectorAll('[data-i]').forEach((el) => el.addEventListener('change', () => { const it = state.items[+el.dataset.i]; it[el.dataset.k] = el.type === 'number' ? +el.value : el.value; if (el.dataset.k === 'name') render(); }));
+  view.querySelectorAll('[data-i]').forEach((el) => el.addEventListener('change', () => { const it = state.items[+el.dataset.i]; it[el.dataset.k] = el.type === 'number' ? +el.value : el.value; if (el.dataset.k === 'name') render(); else { state.d.mv = moveAnalysis(state.d, state.items); const c = $('#status [data-mvtab]'); if (c) c.outerHTML = moveChips(state.d.mv); } }));
   $('#mReset').addEventListener('click', () => { state.items = clone(ITEMS); render(); });
 }
 
@@ -349,7 +368,7 @@ $('#fOpen').addEventListener('change', (e) => {
   f.text().then((t) => {
     try {
       const j = JSON.parse(t);
-      state.p = Object.assign(clone(DEFAULTS), j.p); state.ov = j.ov || {}; state.qtyOverride = j.qtyOverride || {}; state.items = j.items || clone(ITEMS);
+      state.p = Object.assign(clone(DEFAULTS), j.p); state.p.move = Object.assign(clone(DEFAULTS.move), (j.p && j.p.move) || {}); state.ov = j.ov || {}; state.qtyOverride = j.qtyOverride || {}; state.items = j.items || clone(ITEMS);
       update();
     } catch (err) { alert('專案檔格式錯誤：' + err.message); }
   });
@@ -416,6 +435,7 @@ function helpHtml() {
   <li>程式自動決定：背架組合 (依澆置高度 = 組合總高 − 預澆置高)、每片背架支數、Top Beam 間距、預埋件組數，並完成全部檢核。</li>
   <li>「單元配置圖」可直接點選 Top Beam、背架、預埋件、施工平台修改配置，修改後立即重新檢核；按上方「自動設計」還原。</li>
   <li>「計算書」包含側壓力、六分板、Top Beam、三角背撐架 2D 構架分析 (桿件分析圖、應力比表)、萬向牛角調整座、壓梁、預埋螺桿、J 型螺桿預埋深度。</li>
+  <li>「移模/傾倒」計算單片單面牆移動重量、重心位置 (依各品項單重與位置)、堆高機建議 (依荷重中心距折減有效荷重)、未錨定自立之傾倒分析 (風力、慣性、地坪坡度) 及所需配重塊數量；條件於左側「移模 / 傾倒分析」修改，此章節同時列入計算書第八章。堆高機規格為一般約值，實際以原廠荷重曲線為準。</li>
   <li>「數量表」依品項主檔自動計算，可手動修改數量；「品項主檔」可修改單重及計量規則。</li>
   <li>「輸出 PDF」以瀏覽器列印另存 PDF (配置圖 A3 橫式、計算書與數量表 A4)。</li>
   <li>「儲存專案 / 開啟專案」以 JSON 檔保存所有輸入與手動修改。</li></ol>
